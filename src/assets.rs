@@ -301,9 +301,23 @@ impl HighlightingAssets {
     ) -> Result<Option<SyntaxReferenceInSet<'_>>> {
         let syntax_set = self.get_syntax_set()?;
         let extension = e.and_then(|x| x.to_str()).unwrap_or_default();
-        Ok(syntax_set
-            .find_syntax_by_extension(extension)
-            .map(|syntax| SyntaxReferenceInSet { syntax, syntax_set }))
+        // syntect matches extensions case-insensitively and returns the last
+        // hit. That collapses distinct cases such as `.m` (Objective-C) and
+        // `.M` (Objective-C++). Prefer a syntax that declares the extension in
+        // this exact case, using the same last-match order as syntect, and
+        // only then fall back to the case-insensitive lookup (for example
+        // `.Rd` when the syntax lists `rd`).
+        let syntax = if let Some(syntax) = syntax_set.syntaxes().iter().rev().find(|syntax| {
+            syntax
+                .file_extensions
+                .iter()
+                .any(|candidate| candidate == extension)
+        }) {
+            Some(syntax)
+        } else {
+            syntax_set.find_syntax_by_extension(extension)
+        };
+        Ok(syntax.map(|syntax| SyntaxReferenceInSet { syntax, syntax_set }))
     }
 
     fn find_syntax_by_hidden_file_name(
@@ -532,6 +546,26 @@ mod tests {
 
             consistent
         }
+    }
+
+    #[test]
+    fn syntax_detection_prefers_exact_extension_case() {
+        let test = SyntaxDetectionTest::new();
+
+        // `m` is Objective-C and `M` is Objective-C++. A case-insensitive
+        // lookup collapses both onto whichever syntax is checked last.
+        assert_eq!(test.syntax_for_file("test.m"), "Objective-C");
+        assert_eq!(test.syntax_for_file("test.M"), "Objective-C++");
+        assert_eq!(test.syntax_for_file("test.mm"), "Objective-C++");
+
+        // Extensions declared in only one case still match other cases.
+        assert_eq!(test.syntax_for_file("NEWS.rd"), "Rd (R Documentation)");
+        assert_eq!(test.syntax_for_file("NEWS.Rd"), "Rd (R Documentation)");
+        assert_eq!(test.syntax_for_file("NEWS.RD"), "Rd (R Documentation)");
+        assert_eq!(test.syntax_for_file("README.md"), "Markdown");
+        assert_eq!(test.syntax_for_file("README.MD"), "Markdown");
+        assert_eq!(test.syntax_for_file("Makefile"), "Makefile");
+        assert_eq!(test.syntax_for_file("MAKEFILE"), "Makefile");
     }
 
     #[test]

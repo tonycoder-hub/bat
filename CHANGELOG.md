@@ -8,6 +8,7 @@
 
 ## Bugfixes
 
+- Prefer an exact file-extension match so `.M` is Objective-C++ and `.m` stays Objective-C, while extensions declared in only one case (such as `.Rd`) still match, see #1357 (@tonycoder-hub)
 - Keep backslashes in the config file and `BAT_OPTS` on Windows, so `--pager=C:\tools\less.exe` is found instead of becoming `C:toolsless.exe`, see #4164 (@GuangminJu)
 
 ## Other
