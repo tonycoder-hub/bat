@@ -459,8 +459,17 @@ impl<'a> InteractivePrinter<'a> {
         handle: &mut OutputHandle,
         content: &str,
     ) -> Result<()> {
-        let content_width = self.config.term_width - self.get_header_component_indent_length();
-        if content.chars().count() <= content_width {
+        // `saturating_sub` avoids a panic when the indent is wider than the
+        // terminal. A width of zero cannot hold a grapheme: `split_at(0)`
+        // never consumes input and this function would print empty header
+        // lines forever (the loop reported for `--terminal-width=0` in #535).
+        // The CLI rejects an explicit zero, but a detected width of zero and
+        // `PrettyPrinter::term_width(0)` still reach this path.
+        let content_width = self
+            .config
+            .term_width
+            .saturating_sub(self.get_header_component_indent_length());
+        if content_width == 0 || content.chars().count() <= content_width {
             return self.print_header_component_with_indent(handle, content);
         }
 

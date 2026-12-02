@@ -8,6 +8,7 @@
 
 ## Bugfixes
 
+- Stop header wrapping from printing empty lines forever when the terminal is zero columns wide, see #535 (@tonycoder-hub)
 - Keep backslashes in the config file and `BAT_OPTS` on Windows, so `--pager=C:\tools\less.exe` is found instead of becoming `C:toolsless.exe`, see #4164 (@GuangminJu)
 
 ## Other
